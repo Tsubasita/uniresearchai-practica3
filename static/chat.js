@@ -51,6 +51,7 @@ function setBusy(value) {
 
 function showAccess() {
   view += 1;
+  setAccessMode(false);
   activeId = null;
   retry = null;
   items = [];
@@ -169,8 +170,8 @@ async function openWorkspace(username) {
   if (selected) await selectChat(selected.id);
 }
 
-ui["auth-toggle"].addEventListener("click", () => {
-  registering = !registering;
+function setAccessMode(mode) {
+  registering = mode;
   ui["auth-title"].textContent = registering ? "Crear una cuenta" : "Iniciar sesión";
   ui["auth-description"].textContent = registering
     ? "Elige un usuario y una contraseña de al menos 12 caracteres."
@@ -179,7 +180,8 @@ ui["auth-toggle"].addEventListener("click", () => {
   ui["auth-toggle"].textContent = registering ? "Volver al inicio de sesión" : "Crear una cuenta";
   ui.password.autocomplete = registering ? "new-password" : "current-password";
   ui["auth-status"].textContent = "";
-});
+}
+ui["auth-toggle"].addEventListener("click", () => setAccessMode(!registering));
 
 ui["auth-form"].addEventListener("submit", async (event) => {
   event.preventDefault();
