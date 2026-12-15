@@ -6,6 +6,8 @@ import math
 import re
 import unicodedata
 from io import BytesIO
+from xml.etree import ElementTree
+from zipfile import BadZipFile, ZipFile
 from uuid import UUID, uuid4
 from collections import Counter
 from pathlib import Path
@@ -23,31 +25,73 @@ CHUNK_OVERLAP = 80
 INDEX_VERSION = "hash-v1"
 STOP = set("a al con como cual cuando de del donde el en es esta la las lo los me o para por que se si su sus un una y".split())
 SPLITTER = RecursiveCharacterTextSplitter(chunk_size=CHUNK_SIZE, chunk_overlap=CHUNK_OVERLAP)
-PDF_LIMIT = 8 * 1024 * 1024
+FILE_LIMIT = 8 * 1024 * 1024
+TEXT_TYPES = {".txt", ".md", ".csv", ".tsv", ".json", ".log"}
+FILE_TYPES = TEXT_TYPES | {".pdf", ".docx", ".xlsx", ".pptx"}
 
 
-def attach_pdf(chat_id, owner, name, data):
+def document_sections(name, data):
+    extension = Path(name).suffix.lower()
+    if extension in TEXT_TYPES:
+        try:
+            return [data.decode("utf-8-sig")]
+        except UnicodeDecodeError as exc:
+            raise ValueError("Guarda el archivo de texto en UTF-8.") from exc
+    if extension != ".pdf":
+        patterns = {".docx": r"word/document\.xml", ".pptx": r"ppt/slides/slide\d+\.xml",
+                    ".xlsx": r"xl/(?:sharedStrings\.xml|worksheets/sheet\d+\.xml)"}
+        try:
+            with ZipFile(BytesIO(data)) as archive:
+                entries = [entry for entry in archive.infolist()
+                           if re.fullmatch(patterns[extension], entry.filename)]
+                if not entries or len(entries) > 50 or sum(e.file_size for e in entries) > 4_000_000:
+                    raise ValueError("El documento de Office está vacío o es demasiado extenso.")
+                entries.sort(key=lambda e: int(re.search(r"(\d+)\.xml$", e.filename).group(1))
+                             if re.search(r"(\d+)\.xml$", e.filename) else 0)
+                trees = [ElementTree.fromstring(archive.read(entry)) for entry in entries]
+        except (BadZipFile, ElementTree.ParseError, RuntimeError, NotImplementedError) as exc:
+            raise ValueError("No se pudo leer este documento de Office.") from exc
+        if extension == ".xlsx":
+            shared = (["".join(node.itertext()) for node in trees.pop(0)]
+                      if entries[0].filename.endswith("sharedStrings.xml") else [])
+            sheets = []
+            for tree in trees:
+                rows = []
+                for row in tree.findall(".//{*}row"):
+                    values = []
+                    for cell in row.findall("{*}c"):
+                        value = cell.findtext("{*}v", "") or "".join(n.text or "" for n in cell.iterfind(".//{*}t"))
+                        if cell.get("t") == "s" and value.isdigit() and int(value) < len(shared):
+                            value = shared[int(value)]
+                        values.append(value)
+                    rows.append(" | ".join(values))
+                sheets.append("\n".join(rows))
+            return sheets
+        return ["\n".join(node.text or "" for node in tree.iterfind(".//{*}t")) for tree in trees]
     if not data.startswith(b"%PDF-"):
         raise ValueError("Selecciona un PDF válido.")
     try:
         reader = PdfReader(BytesIO(data))
         if reader.is_encrypted or len(reader.pages) > 50:
             raise ValueError("Usa un PDF sin contraseña y de hasta 50 páginas.")
-        chunks = []
-        for page, item in enumerate(reader.pages, 1):
-            content = item.extract_text() or ""
-            if len(content) > 40000:
-                raise ValueError("El PDF contiene una página demasiado extensa.")
-            for part, body in enumerate(SPLITTER.split_text(content), 1):
-                vector = embedding(body)
-                if vector is not None:
-                    chunks.append((page, part, body, vector))
-                if len(chunks) > 1000:
-                    raise ValueError("Divide el PDF en secciones más cortas.")
+        return [page.extract_text() or "" for page in reader.pages]
     except (PyPdfError, RecursionError) as exc:
         raise ValueError("No se pudo leer el PDF.") from exc
+
+
+def attach_document(chat_id, owner, name, data):
+    chunks = []
+    for page, content in enumerate(document_sections(name, data), 1):
+        if len(content) > 40000:
+            raise ValueError("Divide el documento en secciones más cortas.")
+        for part, body in enumerate(SPLITTER.split_text(content), 1):
+            vector = embedding(body)
+            if vector is not None:
+                chunks.append((page, part, body, vector))
+            if len(chunks) > 1000:
+                raise ValueError("Divide el documento en secciones más cortas.")
     if not chunks:
-        raise ValueError("El PDF no tiene texto seleccionable. Aplica OCR antes de subirlo.")
+        raise ValueError("El archivo no tiene texto consultable. Para escaneos, aplica OCR.")
     digest = hashlib.sha256(data).hexdigest()
     with session() as db, db.transaction():
         if not db.execute("SELECT id FROM chats WHERE id=%s AND owner=%s FOR UPDATE",
@@ -60,7 +104,7 @@ def attach_pdf(chat_id, owner, name, data):
         count = db.execute("SELECT count(DISTINCT document_id) AS n FROM chat_pdf WHERE chat_id=%s",
                            (chat_id,)).fetchone()["n"]
         if count >= 5:
-            raise ValueError("Esta conversación admite hasta cinco PDF.")
+            raise ValueError("Esta conversación admite hasta cinco archivos.")
         document = uuid4()
         with db.cursor() as cursor:
             cursor.executemany("""

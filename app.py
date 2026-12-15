@@ -17,7 +17,8 @@ from starlette.concurrency import run_in_threadpool
 from agent import build, make_model
 from auth import COOKIE, authenticate, identity, sign_out
 from database import ROOT, initialize, session
-from rag_service import PDF_LIMIT, attach_pdf, seed
+from pathlib import Path
+from rag_service import FILE_LIMIT, FILE_TYPES, attach_document, seed
 
 logger = logging.getLogger("uvicorn.error")
 STATIC = ROOT / "static"
@@ -107,9 +108,9 @@ def create_app(model_factory=make_model):
         if request.method == "POST":
             if origin != host:
                 return JSONResponse({"detail": "Origen de solicitud inválido."}, status_code=403)
-            expected = ("application/pdf" if request.url.path.endswith("/documents")
-                        else "application/json")
-            if request.headers.get("content-type", "").split(";")[0] != expected:
+            expected = ({"application/pdf", "application/octet-stream"} if request.url.path.endswith("/documents")
+                        else {"application/json"})
+            if request.headers.get("content-type", "").split(";")[0] not in expected:
                 return JSONResponse({"detail": "Tipo de contenido no admitido."}, status_code=415)
         response = await call_next(request)
         response.headers["X-Content-Type-Options"] = "nosniff"
@@ -208,17 +209,17 @@ def create_app(model_factory=make_model):
 
         owner = await run_in_threadpool(authorize)
         name = unquote(request.headers.get("x-document-name", "documento.pdf"))
-        if not name.lower().endswith(".pdf") or len(name) > 150 or any(
+        if Path(name).suffix.lower() not in FILE_TYPES or len(name) > 150 or any(
             char in name for char in "/\\[]#【】"
         ) or not name.isprintable():
-            raise HTTPException(422, "Usa un nombre de archivo PDF válido.")
+            raise HTTPException(422, "Usa un nombre válido y un formato admitido.")
         data = bytearray()
         async for chunk in request.stream():
-            if len(data) + len(chunk) > PDF_LIMIT:
-                raise HTTPException(413, "El PDF supera el límite de 8 MB.")
+            if len(data) + len(chunk) > FILE_LIMIT:
+                raise HTTPException(413, "El archivo supera el límite de 8 MB.")
             data.extend(chunk)
         try:
-            source = await run_in_threadpool(attach_pdf, chat_id, owner, name, bytes(data))
+            source = await run_in_threadpool(attach_document, chat_id, owner, name, bytes(data))
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
         if source is None:

@@ -1,8 +1,8 @@
 # UniResearchAI · Práctica 3
 
-## Consultar un PDF desde el chat
+## Consultar archivos desde el chat
 
-Inicia sesión, selecciona una conversación y pulsa **Adjuntar PDF**. Cuando el archivo figure en el chat, escribe una pregunta concreta sobre él. La búsqueda recupera fragmentos del PDF con archivo y página. Los documentos adjuntos solo se consultan desde esa conversación y se conservan como fragmentos de texto indexados. El modelo recibe los fragmentos recuperados para responder. Se admiten hasta cinco PDF de texto por conversación, de hasta 8 MB y 50 páginas cada uno. Para escaneos, aplica OCR primero.
+Inicia sesión, abre una conversación y selecciona **Adjuntar archivo**. Admite PDF, DOCX, XLSX, PPTX, TXT, MD, CSV, TSV, JSON y LOG. Cuando aparezca el nombre del archivo, escribe una pregunta concreta. La búsqueda recupera fragmentos privados de esa conversación. Las citas identifican el archivo y la unidad extraída. El modelo recibe los fragmentos recuperados. Se admiten cinco archivos por conversación y hasta 8 MB por archivo. Los archivos de texto deben usar UTF-8. Para PDF escaneados, aplica OCR primero. El procesamiento se centra en el texto y los valores guardados de las hojas, sin interpretación visual ni recálculo de fórmulas.
 
 ## Conectar a Supabase
 
