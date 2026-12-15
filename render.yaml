@@ -1,0 +1,26 @@
+services:
+  - type: web
+    name: uniresearchai-practica3
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.10
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: CEREBRAS_MODEL
+        value: gpt-oss-120b
+      - key: CEREBRAS_API_KEY
+        sync: false
+      - key: DATABASE_URL
+        fromDatabase:
+          name: uniresearchai-practica3-db
+          property: connectionString
+databases:
+  - name: uniresearchai-practica3-db
+    plan: free
+    databaseName: uniresearchai
+    user: uniresearch
