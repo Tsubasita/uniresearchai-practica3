@@ -1,0 +1,55 @@
+name: Verificar PDF en producción
+on:
+  push:
+    branches: [entrega-practica3]
+    paths: [".github/workflows/verificar-pdf.yml"]
+permissions: {}
+jobs:
+  verificar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Comprobar carga, recuperación y aislamiento
+        run: |
+          python - <<'PY'
+          import base64, json, secrets, time
+          from http.cookiejar import CookieJar
+          from urllib.error import HTTPError
+          from urllib.request import build_opener, HTTPCookieProcessor, Request
+          from uuid import uuid4
+          base = "https://uniresearchai-practica3.onrender.com"
+          pdf = base64.b64decode("JVBERi0xLjQKMSAwIG9iago8PCAvVHlwZSAvQ2F0YWxvZyAvUGFnZXMgMiAwIFIgPj4KZW5kb2JqCjIgMCBvYmoKPDwgL1R5cGUgL1BhZ2VzIC9LaWRzIFszIDAgUl0gL0NvdW50IDEgPj4KZW5kb2JqCjMgMCBvYmoKPDwgL1R5cGUgL1BhZ2UgL1BhcmVudCAyIDAgUiAvTWVkaWFCb3ggWzAgMCA2MTIgNzkyXSAvUmVzb3VyY2VzIDw8IC9Gb250IDw8IC9GMSA0IDAgUiA+PiA+PiAvQ29udGVudHMgNSAwIFIgPj4KZW5kb2JqCjQgMCBvYmoKPDwgL1R5cGUgL0ZvbnQgL1N1YnR5cGUgL1R5cGUxIC9CYXNlRm9udCAvSGVsdmV0aWNhID4+CmVuZG9iago1IDAgb2JqCjw8IC9MZW5ndGggMTEyID4+CnN0cmVhbQpCVCAvRjEgMTIgVGYgNDAgNzQwIFRkIChMYSBFc3RhY2lvbiBCb3JlYWwgYWJyZSBsb3MganVldmVzIGEgbGFzIDA5OjQ1LiBTdSBjb2RpZ28gZGUgcmVzZXJ2YSBlcyBOVUJFLTczMS4pIFRqIEVUCmVuZHN0cmVhbQplbmRvYmoKeHJlZgowIDYKMDAwMDAwMDAwMCA2NTUzNSBmIAowMDAwMDAwMDA5IDAwMDAwIG4gCjAwMDAwMDAwNTggMDAwMDAgbiAKMDAwMDAwMDExNSAwMDAwMCBuIAowMDAwMDAwMjQxIDAwMDAwIG4gCjAwMDAwMDAzMTEgMDAwMDAgbiAKdHJhaWxlcgo8PCAvU2l6ZSA2IC9Sb290IDEgMCBSID4+CnN0YXJ0eHJlZgo0NzQKJSVFT0YK")
+          def call(client, path, data=None, pdf_file=False):
+              headers = {"Origin": base}
+              if pdf_file:
+                  headers.update({"Content-Type": "application/pdf", "X-Document-Name": "Prueba_Estacion_Boreal.pdf"})
+              elif data is not None:
+                  headers["Content-Type"] = "application/json"
+                  data = json.dumps(data).encode()
+              try:
+                  with client.open(Request(base + path, data=data, headers=headers), timeout=65) as r:
+                      return r.status, json.loads(r.read() or b"null")
+              except HTTPError as e:
+                  return e.code, e.read().decode()
+          def account():
+              c = build_opener(HTTPCookieProcessor(CookieJar()))
+              code, _ = call(c, "/api/register", {"username":"pdf_" + secrets.token_hex(4), "password":secrets.token_hex(13)})
+              assert 200 <= code < 300, code
+              return c
+          alice = account()
+          code, chat = call(alice, "/api/chats", {})
+          assert code == 201, code
+          path = "/api/chats/" + chat["id"]
+          code, result = call(alice, path + "/documents", pdf, True)
+          assert code == 201, (code, result)
+          code, chat = call(alice, path)
+          assert code == 200 and chat["documents"] == ["Prueba_Estacion_Boreal.pdf"]
+          code, result = call(alice, path + "/messages", {"content":"Según el PDF adjunto, ¿cuál es el código de reserva de la Estación Boreal? Cita el PDF.", "request_id":str(uuid4())})
+          assert code == 200, (code, result)
+          answer = result["messages"][-1]
+          assert "NUBE-731" in answer["text"] and any("Prueba_Estacion_Boreal.pdf" in s["label"] and "p. 1" in s["label"] for s in answer["sources"]), answer
+          bob = account()
+          assert call(bob, path)[0] == 404
+          assert call(bob, path + "/documents", pdf, True)[0] == 404
+          print("PDF adjuntado, respuesta NUBE-731 con fuente y página, acceso ajeno bloqueado.")
+          PY
