@@ -1,0 +1,27 @@
+name: Publicar video de la práctica
+on:
+  push:
+    branches: [entrega-practica3]
+    paths: [".github/workflows/publicar-video.yml"]
+
+permissions: {}
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Publicar la grabación verificada
+        run: |
+          gh run download 49616646204 --name demostracion-produccion --dir publicacion
+          gh release create v1.0.0 publicacion/Demostracion_UniResearchAI_Practica3.mp4 \
+            --target 019f271e72823ff99a9b1860c350b0e93673a114 \
+            --title "UniResearchAI · Demostración en producción" \
+            --notes "Grabación de la Práctica 3. Muestra citas del RAG, consulta a Open-Meteo, historial persistente y aislamiento de conversaciones. Aplicación: https://uniresearchai-practica3.onrender.com/"
+          gh release view v1.0.0 --json url,assets
