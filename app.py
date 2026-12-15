@@ -55,7 +55,7 @@ def transcript(messages):
                 elif message.name == "clima" and "fuente" in data:
                     weather = data
             except (TypeError, KeyError, ValueError, AttributeError):
-                logger.warning("El resultado de una herramienta no tenía el formato esperado.")
+                logger.warning("El resultado de una herramienta no ten�a el formato esperado.")
         elif message.type == "ai" and not message.tool_calls:
             answer = response_text(message).strip()
             if answer:
@@ -94,9 +94,9 @@ def create_app(model_factory=make_model):
         )
         if request.method == "POST":
             if origin != host:
-                return JSONResponse({"detail": "Origen de solicitud inválido."}, status_code=403)
+                return JSONResponse({"detail": "Origen de solicitud inv�lido."}, status_code=403)
             if request.headers.get("content-type", "").split(";")[0] != "application/json":
-                return JSONResponse({"detail": "Envía JSON."}, status_code=415)
+                return JSONResponse({"detail": "Env�a JSON."}, status_code=415)
         response = await call_next(request)
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Referrer-Policy"] = "same-origin"
@@ -168,7 +168,7 @@ def create_app(model_factory=make_model):
         row = db.execute("SELECT title FROM chats WHERE id=%s AND owner=%s FOR UPDATE",
                          (chat_id, owner)).fetchone()
         if row is None:
-            raise HTTPException(404, "Conversación no encontrada.")
+            raise HTTPException(404, "Conversaci�n no encontrada.")
         config = {"configurable": {"thread_id": str(chat_id)}, "recursion_limit": 10}
         return row["title"], config
 
@@ -197,22 +197,22 @@ def create_app(model_factory=make_model):
                 existing = next((msg for msg in messages if msg.id == request_id), None)
                 if existing:
                     if existing.type != "human" or existing.content != text:
-                        raise HTTPException(409, "La solicitud ya se usó para otro mensaje.")
+                        raise HTTPException(409, "La solicitud ya se us� para otro mensaje.")
                     return {"title": title, "messages": transcript(messages)}
                 if sum(msg.type == "human" for msg in messages) >= 24:
-                    raise HTTPException(409, "Esta conversación llegó al límite de 24 turnos. Abre otra.")
+                    raise HTTPException(409, "Esta conversaci�n lleg� al l�mite de 24 turnos. Abre otra.")
                 result = graph.invoke({"messages": [HumanMessage(content=text, id=request_id)]}, config)
                 final = result["messages"][-1]
                 if final.type != "ai" or final.tool_calls or not response_text(final).strip():
-                    raise RuntimeError("El agente no devolvió una respuesta final.")
-                new_title = text[:65] if title == "Nueva conversación" else title
+                    raise RuntimeError("El agente no devolvi� una respuesta final.")
+                new_title = text[:65] if title == "Nueva conversaci�n" else title
                 db.execute("UPDATE chats SET title=%s,updated=now() WHERE id=%s", (new_title, chat_id))
                 logger.info("Turno completado en %.2f segundos.", time.monotonic() - started)
                 return {"title": new_title, "messages": transcript(result["messages"])}
         except HTTPException:
             raise
         except Exception as error:
-            logger.warning("Falló la generación: %s", type(error).__name__)
+            logger.warning("Fall� la generaci�n: %s", type(error).__name__)
             raise HTTPException(502, "El asistente no pudo responder. Puedes reintentar el mensaje.") from error
 
     return application

@@ -1,0 +1,11 @@
+ACUERDO DE PRIVACIDAD DEL AULA
+Material original de demostraci�n para la pr�ctica de UniResearchAI.
+
+Datos admitidos
+Los ejercicios usan documentos propios, datos de prueba ficticios o fuentes p�blicas. El aula evita recopilar identificaciones, correos personales, calificaciones reales y documentos confidenciales. Antes de compartir una captura, se revisa que solo muestre nombres de prueba y material autorizado.
+
+Memoria de conversaci�n
+Cada sesi�n tiene propietario. Un usuario puede reabrir sus propias conversaciones y continuarlas. La aplicaci�n comprueba el propietario antes de leer la conversaci�n o registrar un nuevo turno. Una captura del docente se hace con una cuenta de demostraci�n y conversaciones creadas con preguntas de prueba.
+
+Verificaci�n de contenido generado
+Las respuestas de un agente pueden contener errores. Toda afirmaci�n espec�fica sobre criterios del aula se verifica en el material recuperado. Si falta sustento, la respuesta registra el dato pendiente y no lo presenta como confirmado.

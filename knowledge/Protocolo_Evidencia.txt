@@ -1,0 +1,11 @@
+PROTOCOLO DE EVIDENCIAS
+Material original de demostraci�n para el aula ficticia Jacarand�.
+
+Identificadores y archivos
+Cada evidencia de evaluaci�n se identifica con el prefijo JAC seguido de la fecha de la prueba y un n�mero correlativo de dos d�gitos. El expediente conserva el identificador, el prop�sito, el resultado y un v�nculo a la fuente revisada. Cuando se use una captura, tambi�n se conserva una descripci�n de lo que efectivamente se observ�.
+
+Prueba de una afirmaci�n documental
+Se compara la afirmaci�n con el pasaje original y se registra el nombre del archivo y el n�mero de p�gina. La bit�cora distingue la fuente directa, la interpretaci�n y las preguntas pendientes. Una cita documental se considera trazable cuando otra persona puede ubicar el fragmento por archivo, p�gina y referencia.
+
+Evaluaci�n
+Las pruebas se registran con fecha y entorno. Los estados permitidos son verificado, observado con limitaciones y pendiente. Un resultado pendiente conserva la condici�n necesaria para verificarlo.

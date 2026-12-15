@@ -1,0 +1,279 @@
+"use strict";
+
+const element = (id) => document.getElementById(id);
+const ui = Object.fromEntries([
+  "access", "workspace", "auth-title", "auth-description", "auth-form", "auth-submit",
+  "auth-toggle", "auth-status", "username", "password", "profile-name", "new-chat",
+  "history", "logout", "chat-title", "messages", "empty", "transcript",
+  "question-form", "question", "send", "chat-status",
+].map((id) => [id, element(id)]));
+let registering = false;
+let activeId = null;
+let busy = false;
+let retry = null;
+let items = [];
+let view = 0;
+
+async function request(path, data) {
+  const options = data === undefined ? {} : {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify(data),
+  };
+  const response = await fetch(path, options);
+  if (response.status === 204) return null;
+  let body;
+  try {
+    body = await response.json();
+  } catch {
+    throw new Error("El servidor no respondi�. Intenta de nuevo.");
+  }
+  if (!response.ok) {
+    const error = new Error(typeof body.detail === "string" ? body.detail : "Revisa los datos ingresados.");
+    error.status = response.status;
+    throw error;
+  }
+  return body;
+}
+
+function status(text = "", error = false) {
+  ui["chat-status"].textContent = text;
+  ui["chat-status"].toggleAttribute("data-error", error);
+}
+
+function setBusy(value) {
+  busy = value;
+  ui.send.disabled = value;
+  ui["new-chat"].disabled = value;
+  ui.logout.disabled = value;
+  ui.history.querySelectorAll("button").forEach((button) => { button.disabled = value; });
+}
+
+function showAccess() {
+  view += 1;
+  activeId = null;
+  retry = null;
+  items = [];
+  ui.history.replaceChildren();
+  ui.transcript.replaceChildren();
+  ui.question.value = "";
+  window.sessionStorage.removeItem("uni-p3-thread");
+  ui.workspace.hidden = true;
+  ui.access.hidden = false;
+}
+
+function renderHistory() {
+  const buttons = items.map((item) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "history-item";
+    button.textContent = item.title;
+    button.title = item.title;
+    button.disabled = busy;
+    button.setAttribute("aria-current", String(item.id === activeId));
+    button.addEventListener("click", () => selectChat(item.id));
+    return button;
+  });
+  ui.history.replaceChildren(...buttons);
+}
+
+function render(data) {
+  ui["chat-title"].textContent = data.title;
+  ui.empty.hidden = data.messages.length > 0;
+  const articles = data.messages.map((message) => {
+    const article = document.createElement("article");
+    article.className = message.role === "user" ? "turn user" : "turn";
+    const name = document.createElement("b");
+    name.textContent = message.role === "user" ? "T�" : "UniResearchAI";
+    const body = document.createElement("p");
+    body.textContent = message.text;
+    article.append(name, body);
+    if (message.sources?.length) {
+      const details = document.createElement("details");
+      const summary = document.createElement("summary");
+      summary.textContent = message.evidence + " � " + message.sources.length;
+      details.append(summary);
+      const references = document.createElement("ol");
+      message.sources.forEach((source) => {
+        const item = document.createElement("li");
+        item.textContent = source.label;
+        const quote = document.createElement("blockquote");
+        quote.textContent = source.excerpt;
+        item.append(quote);
+        references.append(item);
+      });
+      details.append(references);
+      article.append(details);
+    }
+    if (message.weather) {
+      const weather = document.createElement("div");
+      weather.className = "weather";
+      weather.textContent = message.weather.fuente + " � "
+        + message.weather.ciudad + " � " + message.weather.temperatura_c + " �C";
+      article.append(weather);
+    }
+    return article;
+  });
+  ui.transcript.replaceChildren(...articles);
+  ui.messages.scrollTop = ui.messages.scrollHeight;
+}
+
+function failure(error) {
+  if (error.status === 401) {
+    showAccess();
+    ui["auth-status"].textContent = error.message;
+  } else {
+    status(error.message || "Ocurri� un error de conexi�n.", true);
+  }
+}
+
+async function refresh() {
+  items = await request("/api/chats");
+  renderHistory();
+}
+
+async function selectChat(id) {
+  const generation = ++view;
+  activeId = id;
+  retry = null;
+  ui.question.value = "";
+  window.sessionStorage.setItem("uni-p3-thread", id);
+  renderHistory();
+  render({title: "Cargando conversaci�n.", messages: []});
+  status();
+  setBusy(true);
+  try {
+    const data = await request("/api/chats/" + id);
+    if (view === generation) render(data);
+  } catch (error) {
+    if (view === generation) {
+      activeId = null;
+      window.sessionStorage.removeItem("uni-p3-thread");
+      render({title: "Chat acad�mico", messages: []});
+      renderHistory();
+      failure(error);
+    }
+  } finally {
+    if (view === generation || ui.workspace.hidden) setBusy(false);
+  }
+}
+
+async function openWorkspace(username) {
+  ui["profile-name"].textContent = username;
+  ui.access.hidden = true;
+  ui.workspace.hidden = false;
+  render({title: "Chat acad�mico", messages: []});
+  await refresh();
+  const previous = window.sessionStorage.getItem("uni-p3-thread");
+  const selected = items.find((item) => item.id === previous) || items[0];
+  if (selected) await selectChat(selected.id);
+}
+
+ui["auth-toggle"].addEventListener("click", () => {
+  registering = !registering;
+  ui["auth-title"].textContent = registering ? "Crear una cuenta" : "Iniciar sesi�n";
+  ui["auth-description"].textContent = registering
+    ? "Elige un usuario y una contrase�a de al menos 12 caracteres."
+    : "Accede a tus conversaciones privadas.";
+  ui["auth-submit"].textContent = registering ? "Registrarme" : "Entrar";
+  ui["auth-toggle"].textContent = registering ? "Volver al inicio de sesi�n" : "Crear una cuenta";
+  ui.password.autocomplete = registering ? "new-password" : "current-password";
+  ui["auth-status"].textContent = "";
+});
+
+ui["auth-form"].addEventListener("submit", async (event) => {
+  event.preventDefault();
+  ui["auth-status"].textContent = "";
+  ui["auth-submit"].disabled = true;
+  ui["auth-toggle"].disabled = true;
+  try {
+    const user = await request(registering ? "/api/register" : "/api/login",
+                               {username: ui.username.value, password: ui.password.value});
+    ui.password.value = "";
+    try {
+      await openWorkspace(user.username);
+    } catch (error) {
+      failure(error);
+    }
+  } catch (error) {
+    ui["auth-status"].textContent = error.message;
+  } finally {
+    ui["auth-submit"].disabled = false;
+    ui["auth-toggle"].disabled = false;
+  }
+});
+
+ui.logout.addEventListener("click", async () => {
+  setBusy(true);
+  try {
+    await request("/api/logout", {});
+    showAccess();
+  } catch (error) {
+    failure(error);
+  } finally {
+    setBusy(false);
+  }
+});
+
+async function createChat() {
+  const item = await request("/api/chats", {});
+  activeId = item.id;
+  window.sessionStorage.setItem("uni-p3-thread", activeId);
+  items.unshift(item);
+  renderHistory();
+  render({title: item.title, messages: []});
+  return item.id;
+}
+
+ui["new-chat"].addEventListener("click", async () => {
+  status();
+  setBusy(true);
+  try {
+    await createChat();
+    retry = null;
+    ui.question.value = "";
+    ui.question.focus();
+  } catch (error) {
+    failure(error);
+  } finally {
+    setBusy(false);
+  }
+});
+
+ui["question-form"].addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const question = ui.question.value.trim();
+  if (busy || !question) return;
+  setBusy(true);
+  status("Consultando.");
+  try {
+    const id = activeId || await createChat();
+    if (!retry || retry.id !== id || retry.content !== question) {
+      retry = {id, content: question, request_id: crypto.randomUUID()};
+    }
+    const data = await request("/api/chats/" + id + "/messages",
+                               {content: retry.content, request_id: retry.request_id});
+    retry = null;
+    ui.question.value = "";
+    status();
+    render(data);
+    await refresh();
+  } catch (error) {
+    failure(error);
+  } finally {
+    setBusy(false);
+    if (!ui.workspace.hidden) ui.question.focus();
+  }
+});
+
+document.querySelectorAll("button[data-query]").forEach((button) => {
+  button.addEventListener("click", () => {
+    ui.question.value = button.dataset.query;
+    ui.question.focus();
+  });
+});
+
+request("/api/me").then((user) => openWorkspace(user.username)).catch((error) => {
+  if (!ui.workspace.hidden) failure(error);
+  else if (error.status !== 401) ui["auth-status"].textContent = error.message;
+});
