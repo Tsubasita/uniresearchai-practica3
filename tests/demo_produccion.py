@@ -23,7 +23,7 @@ def wait_service():
     for _ in range(24):
         try:
             with urlopen(URL + "/health", timeout=7) as response:
-                if response.status == 200:
+                if response.status == 200 and response.headers.get_content_type() == "application/json":
                     return
         except (URLError, TimeoutError):
             pass
@@ -86,7 +86,9 @@ def record():
                     first, notes["rag_segundos"] = ask(page, RAG)
                     if not first["sources"] or not re.search(r"Jacarand", first["text"], re.IGNORECASE):
                         raise RuntimeError("La respuesta no incluyó referencias al laboratorio.")
-                    page.get_by_text("Fuentes citadas", exact=False).last.click()
+                    if first.get("evidence") != "Fuentes citadas":
+                        raise RuntimeError("La búsqueda devolvió pasajes, pero la respuesta no citó sus identificadores.")
+                    page.locator(".turn:not(.user) details summary").last.click()
                     page.screenshot(path=OUTPUT / "01_rag_fuente.png", full_page=True)
                     time.sleep(3)
                     weather, notes["clima_segundos"] = ask(page, WEATHER)
@@ -109,7 +111,7 @@ def record():
                     if denied.status != 404:
                         raise RuntimeError(f"Se esperaba un 404 para el otro usuario, se recibió {denied.status}.")
                     notes["acceso_a_hilo_ajeno"] = denied.status
-                    page.screenshot(path=OUTPUT / "04_cuenta_aislada.png", full_page=True)
+                    page.screenshot(path=OUTPUT / "04_cuenta_docente_aislada.png", full_page=True)
                 time.sleep(4)
             finally:
                 context.close()

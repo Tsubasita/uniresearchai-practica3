@@ -61,16 +61,18 @@ def transcript(messages):
             if answer:
                 sources = []
                 for key, passage in retrieved.items():
-                    if f"[{key}]" in answer:
+                    markers = (f"[{key}]", f"【{key}】")
+                    if any(marker in answer for marker in markers):
                         label = f"{passage['source']}, p. {passage['page']}, fragmento {passage['part']}"
-                        answer = answer.replace(f"[{key}]", f"[{len(sources) + 1}]")
+                        for marker in markers:
+                            answer = answer.replace(marker, f"[{len(sources) + 1}]")
                         sources.append({"label": label, "excerpt": passage["body"]})
+                evidence = "Fuentes citadas" if sources else "Pasajes consultados"
                 if not sources and retrieved:
                     sources = [{"label": f"{p['source']}, p. {p['page']}, fragmento {p['part']}",
                                 "excerpt": p["body"]} for p in retrieved.values()]
                 turns.append({"role": "assistant", "text": answer, "sources": sources,
-                              "evidence": "Fuentes citadas" if any(f"[{i + 1}]" in answer for i in range(len(sources)))
-                              else "Pasajes consultados", "weather": weather})
+                              "evidence": evidence, "weather": weather})
     return turns
 
 

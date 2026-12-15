@@ -1,10 +1,12 @@
 """Comprobaciones que no requieren un servidor PostgreSQL escuchando por TCP."""
+import json
 import unittest
 from unittest.mock import patch
 
 import httpx
 from fastapi.testclient import TestClient
 from langchain.agents import create_agent
+from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from langgraph.checkpoint.memory import InMemorySaver
 
 from agent import PROMPT, clima
@@ -14,6 +16,18 @@ from tests.test_practice import ModelFixture
 
 
 class LocalTests(unittest.TestCase):
+    def test_transcript_normalizes_real_model_citation_brackets(self):
+        passage = {"id": "Guia.txt#p1-f1", "source": "Guia.txt", "page": 1, "part": 1, "body": "Pasaje."}
+        messages = [HumanMessage(content="¿Cuál es el horario?"),
+                    ToolMessage(content=json.dumps([passage]), name="buscar_biblioteca", tool_call_id="1")]
+        for marker in ("[Guia.txt#p1-f1]", "【Guia.txt#p1-f1】"):
+            result = transcript([*messages, AIMessage(content=f"Horario documentado {marker}.")])[-1]
+            self.assertEqual(result["text"], "Horario documentado [1].")
+            self.assertEqual(result["evidence"], "Fuentes citadas")
+            self.assertEqual(result["sources"][0]["excerpt"], "Pasaje.")
+        result = transcript([*messages, AIMessage(content="Referencia no verificada [1].")])[-1]
+        self.assertEqual(result["evidence"], "Pasajes consultados")
+
     def test_fragments_and_embeddings(self):
         files = sorted((ROOT / "knowledge").glob("*.txt"))
         fragments = [chunk for file in files for chunk in split_document(file)]

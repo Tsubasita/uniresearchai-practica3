@@ -5,6 +5,7 @@ on:
     paths:
       - ".github/workflows/demo-produccion.yml"
       - "tests/demo_produccion.py"
+      - "app.py"
 
 permissions:
   contents: read
