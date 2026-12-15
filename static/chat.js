@@ -5,7 +5,7 @@ const ui = Object.fromEntries([
   "access", "workspace", "auth-title", "auth-description", "auth-form", "auth-submit",
   "auth-toggle", "auth-status", "username", "password", "profile-name", "new-chat",
   "history", "logout", "chat-title", "messages", "empty", "transcript",
-  "question-form", "question", "send", "chat-status",
+  "question-form", "question", "send", "chat-status", "attach-pdf", "pdf-file", "pdf-list",
 ].map((id) => [id, element(id)]));
 let registering = false;
 let activeId = null;
@@ -14,8 +14,12 @@ let retry = null;
 let items = [];
 let view = 0;
 
-async function request(path, data) {
-  const options = data === undefined ? {} : {
+async function request(path, data, file) {
+  const options = file ? {
+    method: "POST",
+    headers: {"Content-Type": "application/pdf", "X-Document-Name": encodeURIComponent(file.name)},
+    body: file,
+  } : data === undefined ? {} : {
     method: "POST",
     headers: {"Content-Type": "application/json"},
     body: JSON.stringify(data),
@@ -42,6 +46,7 @@ function status(text = "", error = false) {
 }
 
 function setBusy(value) {
+  ui["attach-pdf"].disabled = value;
   busy = value;
   ui.send.disabled = value;
   ui["new-chat"].disabled = value;
@@ -79,6 +84,7 @@ function renderHistory() {
 }
 
 function render(data) {
+  if (data.documents) ui["pdf-list"].textContent = data.documents.join(" · ");
   ui["chat-title"].textContent = data.title;
   ui.empty.hidden = data.messages.length > 0;
   const articles = data.messages.map((message) => {
@@ -134,6 +140,7 @@ async function refresh() {
 }
 
 async function selectChat(id) {
+  ui["pdf-list"].textContent = "";
   const generation = ++view;
   activeId = id;
   retry = null;
@@ -218,6 +225,7 @@ ui.logout.addEventListener("click", async () => {
 });
 
 async function createChat() {
+  ui["pdf-list"].textContent = "";
   const item = await request("/api/chats", {});
   activeId = item.id;
   window.sessionStorage.setItem("uni-p3-thread", activeId);
@@ -226,6 +234,28 @@ async function createChat() {
   render({title: item.title, messages: []});
   return item.id;
 }
+
+ui["attach-pdf"].addEventListener("click", () => {
+  if (!busy) ui["pdf-file"].click();
+});
+
+ui["pdf-file"].addEventListener("change", async () => {
+  const file = ui["pdf-file"].files[0];
+  ui["pdf-file"].value = "";
+  if (!file || busy) return;
+  setBusy(true);
+  status("Procesando PDF…");
+  try {
+    const id = activeId || await createChat();
+    await request("/api/chats/" + id + "/documents", undefined, file);
+    render(await request("/api/chats/" + id));
+    status("PDF listo. Escribe una pregunta sobre el documento.");
+  } catch (error) {
+    failure(error);
+  } finally {
+    setBusy(false);
+  }
+});
 
 ui["new-chat"].addEventListener("click", async () => {
   status();

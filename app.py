@@ -4,17 +4,19 @@ import os
 import time
 from contextlib import asynccontextmanager
 from uuid import UUID, uuid4
+from urllib.parse import unquote
 
 from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from langchain_core.messages import HumanMessage
 from pydantic import BaseModel, Field
+from starlette.concurrency import run_in_threadpool
 
 from agent import build, make_model
 from auth import COOKIE, authenticate, identity, sign_out
 from database import ROOT, initialize, session
-from rag_service import seed
+from rag_service import PDF_LIMIT, attach_pdf, seed
 
 logger = logging.getLogger("uvicorn.error")
 STATIC = ROOT / "static"
@@ -97,8 +99,10 @@ def create_app(model_factory=make_model):
         if request.method == "POST":
             if origin != host:
                 return JSONResponse({"detail": "Origen de solicitud inválido."}, status_code=403)
-            if request.headers.get("content-type", "").split(";")[0] != "application/json":
-                return JSONResponse({"detail": "Envía JSON."}, status_code=415)
+            expected = ("application/pdf" if request.url.path.endswith("/documents")
+                        else "application/json")
+            if request.headers.get("content-type", "").split(";")[0] != expected:
+                return JSONResponse({"detail": "Tipo de contenido no admitido."}, status_code=415)
         response = await call_next(request)
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Referrer-Policy"] = "same-origin"
@@ -181,7 +185,37 @@ def create_app(model_factory=make_model):
             title, config = lock_chat(db, owner, chat_id)
             graph = build(db, request.app.state.model)
             messages = graph.get_state(config).values.get("messages", [])
-            return {"title": title, "messages": transcript(messages)}
+            documents = db.execute("SELECT DISTINCT source FROM chat_pdf WHERE chat_id=%s ORDER BY source",
+                                   (chat_id,)).fetchall()
+            return {"title": title, "messages": transcript(messages),
+                    "documents": [row["source"] for row in documents]}
+
+    @application.post("/api/chats/{chat_id}/documents", status_code=201)
+    async def upload_document(request: Request, chat_id: UUID):
+        def authorize():
+            owner = current_user(request)["id"]
+            with session() as db, db.transaction():
+                lock_chat(db, owner, chat_id)
+            return owner
+
+        owner = await run_in_threadpool(authorize)
+        name = unquote(request.headers.get("x-document-name", "documento.pdf"))
+        if not name.lower().endswith(".pdf") or len(name) > 150 or any(
+            char in name for char in "/\\[]#【】"
+        ) or not name.isprintable():
+            raise HTTPException(422, "Usa un nombre de archivo PDF válido.")
+        data = bytearray()
+        async for chunk in request.stream():
+            if len(data) + len(chunk) > PDF_LIMIT:
+                raise HTTPException(413, "El PDF supera el límite de 8 MB.")
+            data.extend(chunk)
+        try:
+            source = await run_in_threadpool(attach_pdf, chat_id, owner, name, bytes(data))
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        if source is None:
+            raise HTTPException(404, "Conversación no encontrada.")
+        return {"source": source}
 
     @application.post("/api/chats/{chat_id}/messages")
     def send(request: Request, chat_id: UUID, question: Question):

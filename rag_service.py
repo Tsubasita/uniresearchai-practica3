@@ -5,12 +5,16 @@ import json
 import math
 import re
 import unicodedata
+from io import BytesIO
+from uuid import UUID, uuid4
 from collections import Counter
 from pathlib import Path
 
 from langchain.tools import tool
+from langchain_core.runnables import RunnableConfig
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from pypdf import PdfReader
+from pypdf.errors import PyPdfError
 
 from database import DIMENSIONS, ROOT, session
 
@@ -19,6 +23,50 @@ CHUNK_OVERLAP = 80
 INDEX_VERSION = "hash-v1"
 STOP = set("a al con como cual cuando de del donde el en es esta la las lo los me o para por que se si su sus un una y".split())
 SPLITTER = RecursiveCharacterTextSplitter(chunk_size=CHUNK_SIZE, chunk_overlap=CHUNK_OVERLAP)
+PDF_LIMIT = 8 * 1024 * 1024
+
+
+def attach_pdf(chat_id, owner, name, data):
+    if not data.startswith(b"%PDF-"):
+        raise ValueError("Selecciona un PDF válido.")
+    try:
+        reader = PdfReader(BytesIO(data))
+        if reader.is_encrypted or len(reader.pages) > 50:
+            raise ValueError("Usa un PDF sin contraseña y de hasta 50 páginas.")
+        chunks = []
+        for page, item in enumerate(reader.pages, 1):
+            content = item.extract_text() or ""
+            if len(content) > 40000:
+                raise ValueError("El PDF contiene una página demasiado extensa.")
+            for part, body in enumerate(SPLITTER.split_text(content), 1):
+                vector = embedding(body)
+                if vector is not None:
+                    chunks.append((page, part, body, vector))
+                if len(chunks) > 1000:
+                    raise ValueError("Divide el PDF en secciones más cortas.")
+    except (PyPdfError, RecursionError) as exc:
+        raise ValueError("No se pudo leer el PDF.") from exc
+    if not chunks:
+        raise ValueError("El PDF no tiene texto seleccionable. Aplica OCR antes de subirlo.")
+    digest = hashlib.sha256(data).hexdigest()
+    with session() as db, db.transaction():
+        if not db.execute("SELECT id FROM chats WHERE id=%s AND owner=%s FOR UPDATE",
+                          (chat_id, owner)).fetchone():
+            return None
+        existing = db.execute("SELECT source FROM chat_pdf WHERE chat_id=%s AND digest=%s LIMIT 1",
+                              (chat_id, digest)).fetchone()
+        if existing:
+            return existing["source"]
+        count = db.execute("SELECT count(DISTINCT document_id) AS n FROM chat_pdf WHERE chat_id=%s",
+                           (chat_id,)).fetchone()["n"]
+        if count >= 5:
+            raise ValueError("Esta conversación admite hasta cinco PDF.")
+        document = uuid4()
+        with db.cursor() as cursor:
+            cursor.executemany("""
+                INSERT INTO chat_pdf VALUES (%s,%s,%s,%s,%s,%s,%s,cube(%s::double precision[]))
+            """, [(chat_id, document, name, digest, *chunk) for chunk in chunks])
+    return name
 
 
 def normalized(text):
@@ -98,23 +146,37 @@ def seed():
 
 
 @tool
-def buscar_biblioteca(consulta: str) -> str:
+def buscar_biblioteca(consulta: str, config: RunnableConfig) -> str:
     """Busca en los documentos del aula y devuelve pasajes citables con su archivo, página y fragmento."""
     vector = embedding(consulta[:900])
     if vector is None:
         return "[]"
     with session() as db:
+        thread = config.get("configurable", {}).get("thread_id")
         rows = db.execute("""
             SELECT source, page, part, body, embedding <-> cube(%s::double precision[]) AS distance
             FROM passages ORDER BY distance LIMIT 4
         """, (vector,)).fetchall()
+        try:
+            thread = UUID(str(thread))
+        except ValueError:
+            thread = None
+        if thread is not None:
+            private = db.execute("""
+                SELECT source, page, part, body, document_id,
+                    embedding <-> cube(%s::double precision[]) AS distance
+                FROM chat_pdf WHERE chat_id=%s ORDER BY distance LIMIT 4
+            """, (vector, thread)).fetchall()
+            rows = [*private, *rows]
     passages = [
         {key: row[key] for key in ("source", "page", "part", "body")}
+        | ({"document_id": str(row["document_id"])} if "document_id" in row else {})
         for row in rows if row["distance"] <= 1.28
     ]
     for passage in passages:
-        passage["id"] = f"{passage['source']}#p{passage['page']}-f{passage['part']}"
-    return json.dumps(passages, ensure_ascii=False)
+        key = passage.get("document_id", passage["source"])
+        passage["id"] = f"{key}#p{passage['page']}-f{passage['part']}"
+    return json.dumps(passages[:4], ensure_ascii=False)
 
 
 if __name__ == "__main__":

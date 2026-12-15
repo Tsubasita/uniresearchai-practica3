@@ -77,6 +77,19 @@ def initialize():
             CREATE INDEX IF NOT EXISTS passages_vector ON passages USING gist (embedding);
         """)
         PostgresSaver(db).setup()
+        db.execute(f"""
+            CREATE TABLE IF NOT EXISTS chat_pdf (
+                chat_id uuid NOT NULL REFERENCES chats(id) ON DELETE CASCADE,
+                document_id uuid NOT NULL,
+                source text NOT NULL,
+                digest text NOT NULL,
+                page integer NOT NULL,
+                part integer NOT NULL,
+                body text NOT NULL,
+                embedding cube NOT NULL CHECK (cube_dim(embedding) = {DIMENSIONS}),
+                PRIMARY KEY (chat_id, document_id, page, part)
+            )
+        """)
 
 
 if __name__ == "__main__":

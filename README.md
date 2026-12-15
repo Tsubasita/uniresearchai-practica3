@@ -1,5 +1,15 @@
 # UniResearchAI · Práctica 3
 
+## Consultar un PDF desde el chat
+
+Inicia sesión, selecciona una conversación y pulsa **Adjuntar PDF**. Cuando el archivo figure en el chat, escribe una pregunta concreta sobre él. La búsqueda recupera fragmentos del PDF con archivo y página. Los documentos adjuntos solo se consultan desde esa conversación y se conservan como fragmentos de texto indexados. El modelo recibe los fragmentos recuperados para responder. Se admiten hasta cinco PDF de texto por conversación, de hasta 8 MB y 50 páginas cada uno. Para escaneos, aplica OCR primero.
+
+## Conectar a Supabase
+
+El despliegue original usa PostgreSQL de Render. Para usar un proyecto de Supabase, copia la cadena de conexión PostgreSQL del panel **Connect** y configura `DATABASE_URL` como secreto del servidor. Usa la conexión directa si tu hosting tiene IPv6. Si necesita IPv4, usa **Session pooler**, puerto 5432. Activa TLS y comprueba que el rol puede instalar o usar `cube` y crear el esquema `uniresearch_practica3`. La aplicación usa autenticación propia y guarda los fragmentos en PostgreSQL.
+
+Si ya existe una instalación, cambiar `DATABASE_URL` a una base vacía inicia una instalación nueva. Para conservar usuarios, documentos e historial, primero respalda y restaura el esquema en la base de destino y prueba el acceso antes de cambiar la conexión pública. En un Blueprint de Render, sustituye la referencia `fromDatabase` de `DATABASE_URL` por una variable secreta para poder gestionar la conexión externa.
+
 Asistente en español de la biblioteca ficticia del aula. Busca en documentos propios, consulta la temperatura actual de ciudades ecuatorianas y guarda conversaciones privadas. La carpeta de esta práctica puede incorporarse bajo `UniResearchAI/Practica3_LangChain`.
 
 ## Arquitectura
