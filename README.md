@@ -6,6 +6,8 @@ Inicia sesión, abre una conversación y selecciona **Adjuntar archivo**. Admite
 
 ## Conectar a Supabase
 
+Para activar **Supabase Auth**, configura `AUTH_PROVIDER=supabase`, `SUPABASE_URL` y `SUPABASE_PUBLISHABLE_KEY` en el servicio de Render. Habilita el proveedor Email en Supabase Auth y configura Site URL como la URL pública de UniResearchAI. El formulario cambia de nombre de usuario a correo electrónico. Si está habilitada la confirmación de correo, cada usuario confirma su dirección antes de iniciar sesión. Se usa el UUID validado por Supabase como propietario de las conversaciones. La cuenta local anterior y sus conversaciones requieren una asociación explícita para migrar. Las contraseñas locales no se reutilizan en Supabase. PostgreSQL de Render puede seguir almacenando los chats.
+
 El despliegue original usa PostgreSQL de Render. Para usar un proyecto de Supabase, copia la cadena de conexión PostgreSQL del panel **Connect** y configura `DATABASE_URL` como secreto del servidor. Usa la conexión directa si tu hosting tiene IPv6. Si necesita IPv4, usa **Session pooler**, puerto 5432. Activa TLS y comprueba que el rol puede instalar o usar `cube` y crear el esquema `uniresearch_practica3`. La aplicación usa autenticación propia y guarda los fragmentos en PostgreSQL.
 
 Si ya existe una instalación, cambiar `DATABASE_URL` a una base vacía inicia una instalación nueva. Para conservar usuarios, documentos e historial, primero respalda y restaura el esquema en la base de destino y prueba el acceso antes de cambiar la conexión pública. En un Blueprint de Render, sustituye la referencia `fromDatabase` de `DATABASE_URL` por una variable secreta para poder gestionar la conexión externa.

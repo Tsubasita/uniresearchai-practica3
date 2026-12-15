@@ -198,6 +198,12 @@ ui["auth-form"].addEventListener("submit", async (event) => {
   try {
     const user = await request(registering ? "/api/register" : "/api/login",
                                {username: ui.username.value, password: ui.password.value});
+    if (user.confirmation_required) {
+      ui.password.value = "";
+      setAccessMode(false);
+      ui["auth-status"].textContent = "Revisa tu correo para confirmar el registro. Luego, inicia sesión.";
+      return;
+    }
     ui.password.value = "";
     try {
       await openWorkspace(user.username);
@@ -301,7 +307,14 @@ document.querySelectorAll("button[data-query]").forEach((button) => {
   });
 });
 
-request("/api/me").then((user) => openWorkspace(user.username)).catch((error) => {
+request("/api/auth-config").then(({provider}) => {
+  if (provider === "supabase") {
+    document.querySelector('label[for="username"]').textContent = "Correo electrónico";
+    ui.username.type = "email";
+    ui.username.maxLength = 254;
+  }
+  return request("/api/me");
+}).then((user) => openWorkspace(user.username)).catch((error) => {
   if (!ui.workspace.hidden) failure(error);
   else if (error.status !== 401) ui["auth-status"].textContent = error.message;
 });

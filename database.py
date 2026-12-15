@@ -76,6 +76,7 @@ def initialize():
             );
             CREATE INDEX IF NOT EXISTS passages_vector ON passages USING gist (embedding);
         """)
+        db.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS auth_provider text NOT NULL DEFAULT 'local'")
         PostgresSaver(db).setup()
         db.execute(f"""
             CREATE TABLE IF NOT EXISTS chat_pdf (

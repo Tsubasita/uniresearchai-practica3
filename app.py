@@ -15,7 +15,7 @@ from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
 from agent import build, make_model
-from auth import COOKIE, authenticate, identity, sign_out
+from auth import COOKIE, auth_provider, authenticate, identity, sign_out
 from database import ROOT, initialize, session
 from pathlib import Path
 from rag_service import FILE_LIMIT, FILE_TYPES, attach_document, seed
@@ -25,7 +25,7 @@ STATIC = ROOT / "static"
 
 
 class Credentials(BaseModel):
-    username: str = Field(min_length=1, max_length=48)
+    username: str = Field(min_length=1, max_length=254)
     password: str = Field(min_length=1, max_length=128)
 
 
@@ -90,6 +90,7 @@ def transcript(messages):
 def create_app(model_factory=make_model):
     @asynccontextmanager
     async def lifespan(application):
+        auth_provider()
         initialize()
         seed()
         application.state.model = model_factory()
@@ -138,6 +139,8 @@ def create_app(model_factory=make_model):
     def set_cookie(request, response, data, register):
         peer = request.client.host if request.client else "unknown"
         token = authenticate(data.username, data.password, register, peer)
+        if token is None:
+            return {"confirmation_required": True}
         sign_out(request.cookies.get(COOKIE))
         response.set_cookie(COOKIE, token, httponly=True, samesite="strict", max_age=43200,
                             secure=os.getenv("COOKIE_SECURE", "true").lower() == "true")
@@ -162,6 +165,10 @@ def create_app(model_factory=make_model):
     @application.get("/api/me")
     def me(request: Request):
         return {"username": current_user(request)["username"]}
+
+    @application.get("/api/auth-config")
+    def authentication_config():
+        return {"provider": auth_provider()}
 
     @application.get("/api/chats")
     def chats(request: Request):
