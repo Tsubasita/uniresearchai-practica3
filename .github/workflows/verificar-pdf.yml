@@ -47,7 +47,7 @@ jobs:
           code, result = call(alice, path + "/messages", {"content":"Según el PDF adjunto, ¿cuál es el código de reserva de la Estación Boreal? Cita el PDF.", "request_id":str(uuid4())})
           assert code == 200, (code, result)
           answer = result["messages"][-1]
-          assert "NUBE-731" in answer["text"] and any("Prueba_Estacion_Boreal.pdf" in s["label"] and "p. 1" in s["label"] for s in answer["sources"]), answer
+          assert "NUBE-731" in answer["text"].replace(chr(0x2011), "-") and answer["evidence"] == "Fuentes citadas" and any("Prueba_Estacion_Boreal.pdf" in s["label"] and "p. 1" in s["label"] for s in answer["sources"]), answer
           bob = account()
           assert call(bob, path)[0] == 404
           assert call(bob, path + "/documents", pdf, True)[0] == 404
