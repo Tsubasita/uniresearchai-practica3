@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Asistente acad�mico con biblioteca documental y conversaciones privadas.">
+  <meta name="description" content="Asistente académico con biblioteca documental y conversaciones privadas.">
   <title>UniResearchAI | Biblioteca del aula</title>
   <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/static/style.css">
@@ -14,19 +14,19 @@
     <section class="intro">
       <div class="brand"><span class="mark" aria-hidden="true">UR</span> UniResearchAI</div>
       <div>
-        <p class="eyebrow">Asistente acad�mico</p>
+        <p class="eyebrow">Asistente académico</p>
         <h1>Biblioteca<br>del aula</h1>
-        <p>Consulta las gu�as del curso, comprueba sus fuentes y retoma tus conversaciones.</p>
+        <p>Consulta las guías del curso, comprueba sus fuentes y retoma tus conversaciones.</p>
       </div>
     </section>
     <section class="sign-in">
       <div class="form-wrap">
-        <h2 id="auth-title">Iniciar sesi�n</h2>
+        <h2 id="auth-title">Iniciar sesión</h2>
         <p id="auth-description">Accede a tus conversaciones privadas.</p>
         <form id="auth-form">
           <label for="username">Usuario</label>
           <input id="username" name="username" autocomplete="username" required maxlength="32">
-          <label for="password">Contrase�a</label>
+          <label for="password">Contraseña</label>
           <input id="password" name="password" type="password" autocomplete="current-password" required minlength="12" maxlength="128">
           <button id="auth-submit" class="primary" type="submit">Entrar</button>
         </form>
@@ -39,27 +39,27 @@
   <main id="workspace" class="workspace" hidden>
     <aside class="sidebar">
       <div class="brand"><span class="mark" aria-hidden="true">UR</span> UniResearchAI</div>
-      <button id="new-chat" class="primary" type="button">+ Nueva conversaci�n</button>
+      <button id="new-chat" class="primary" type="button">+ Nueva conversación</button>
       <h2>Conversaciones</h2>
       <nav id="history" aria-label="Conversaciones"></nav>
       <div class="profile">
         <span id="profile-name"></span>
-        <button id="logout" class="link" type="button">Cerrar sesi�n</button>
+        <button id="logout" class="link" type="button">Cerrar sesión</button>
       </div>
     </aside>
     <section class="chat">
       <header class="chat-header">
         <p class="eyebrow">Biblioteca del aula</p>
-        <h1 id="chat-title">Chat acad�mico</h1>
+        <h1 id="chat-title">Chat académico</h1>
       </header>
       <section id="messages" class="messages" aria-label="Mensajes">
         <div id="empty" class="empty">
           <p class="eyebrow">Consulta la biblioteca</p>
-          <h2>�Qu� quieres investigar?</h2>
+          <h2>¿Qué quieres investigar?</h2>
           <div class="suggestions">
-            <button type="button" data-query="�Cu�ndo abre el laboratorio Jacarand�?">Horario del laboratorio</button>
-            <button type="button" data-query="�Qu� incluye el informe de la sesi�n?">Informe de la sesi�n</button>
-            <button type="button" data-query="�Cu�l es la temperatura actual en Manta?">Temperatura en Manta</button>
+            <button type="button" data-query="¿Cuándo abre el laboratorio Jacarandá?">Horario del laboratorio</button>
+            <button type="button" data-query="¿Qué incluye el informe de la sesión?">Informe de la sesión</button>
+            <button type="button" data-query="¿Cuál es la temperatura actual en Manta?">Temperatura en Manta</button>
           </div>
         </div>
         <div id="transcript"></div>
@@ -67,7 +67,7 @@
       <footer class="composer">
         <form id="question-form">
           <label class="sr-only" for="question">Escribe una pregunta</label>
-          <textarea id="question" name="question" rows="2" maxlength="2500" placeholder="Escribe una pregunta." required></textarea>
+          <textarea id="question" name="question" rows="2" maxlength="2500" placeholder="Escribe una pregunta…" required></textarea>
           <button id="send" class="primary" type="submit">Enviar</button>
         </form>
         <p id="chat-status" role="status"></p>

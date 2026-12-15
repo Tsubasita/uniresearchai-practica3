@@ -1,4 +1,4 @@
-"""Ingesta de documentos propios y recuperaci�n vectorial en PostgreSQL."""
+"""Ingesta de documentos propios y recuperación vectorial en PostgreSQL."""
 import argparse
 import hashlib
 import json
@@ -77,7 +77,7 @@ def ingest(path):
             if vector is not None:
                 rows.append((path.name, page, part, body, vector))
         if not rows:
-            raise ValueError(f"{path.name}: el documento no contiene t�rminos indexables.")
+            raise ValueError(f"{path.name}: el documento no contiene términos indexables.")
         db.execute("""
             INSERT INTO documents (source, fingerprint) VALUES (%s, %s)
             ON CONFLICT (source) DO UPDATE SET fingerprint=excluded.fingerprint
@@ -99,7 +99,7 @@ def seed():
 
 @tool
 def buscar_biblioteca(consulta: str) -> str:
-    """Busca en los documentos del aula y devuelve pasajes citables con su archivo, p�gina y fragmento."""
+    """Busca en los documentos del aula y devuelve pasajes citables con su archivo, página y fragmento."""
     vector = embedding(consulta[:900])
     if vector is None:
         return "[]"

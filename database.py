@@ -56,7 +56,7 @@ def initialize():
             CREATE TABLE IF NOT EXISTS chats (
                 id uuid PRIMARY KEY,
                 owner uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-                title text NOT NULL DEFAULT 'Nueva conversaci�n',
+                title text NOT NULL DEFAULT 'Nueva conversación',
                 updated timestamptz NOT NULL DEFAULT now()
             );
             CREATE INDEX IF NOT EXISTS chats_owner_updated ON chats(owner, updated DESC);

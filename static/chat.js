@@ -26,7 +26,7 @@ async function request(path, data) {
   try {
     body = await response.json();
   } catch {
-    throw new Error("El servidor no respondi�. Intenta de nuevo.");
+    throw new Error("El servidor no respondió. Intenta de nuevo.");
   }
   if (!response.ok) {
     const error = new Error(typeof body.detail === "string" ? body.detail : "Revisa los datos ingresados.");
@@ -84,14 +84,14 @@ function render(data) {
     const article = document.createElement("article");
     article.className = message.role === "user" ? "turn user" : "turn";
     const name = document.createElement("b");
-    name.textContent = message.role === "user" ? "T�" : "UniResearchAI";
+    name.textContent = message.role === "user" ? "Tú" : "UniResearchAI";
     const body = document.createElement("p");
     body.textContent = message.text;
     article.append(name, body);
     if (message.sources?.length) {
       const details = document.createElement("details");
       const summary = document.createElement("summary");
-      summary.textContent = message.evidence + " � " + message.sources.length;
+      summary.textContent = message.evidence + " · " + message.sources.length;
       details.append(summary);
       const references = document.createElement("ol");
       message.sources.forEach((source) => {
@@ -108,8 +108,8 @@ function render(data) {
     if (message.weather) {
       const weather = document.createElement("div");
       weather.className = "weather";
-      weather.textContent = message.weather.fuente + " � "
-        + message.weather.ciudad + " � " + message.weather.temperatura_c + " �C";
+      weather.textContent = message.weather.fuente + " · "
+        + message.weather.ciudad + " · " + message.weather.temperatura_c + " °C";
       article.append(weather);
     }
     return article;
@@ -123,7 +123,7 @@ function failure(error) {
     showAccess();
     ui["auth-status"].textContent = error.message;
   } else {
-    status(error.message || "Ocurri� un error de conexi�n.", true);
+    status(error.message || "Ocurrió un error de conexión.", true);
   }
 }
 
@@ -139,7 +139,7 @@ async function selectChat(id) {
   ui.question.value = "";
   window.sessionStorage.setItem("uni-p3-thread", id);
   renderHistory();
-  render({title: "Cargando conversaci�n.", messages: []});
+  render({title: "Cargando conversación…", messages: []});
   status();
   setBusy(true);
   try {
@@ -149,7 +149,7 @@ async function selectChat(id) {
     if (view === generation) {
       activeId = null;
       window.sessionStorage.removeItem("uni-p3-thread");
-      render({title: "Chat acad�mico", messages: []});
+      render({title: "Chat académico", messages: []});
       renderHistory();
       failure(error);
     }
@@ -162,7 +162,7 @@ async function openWorkspace(username) {
   ui["profile-name"].textContent = username;
   ui.access.hidden = true;
   ui.workspace.hidden = false;
-  render({title: "Chat acad�mico", messages: []});
+  render({title: "Chat académico", messages: []});
   await refresh();
   const previous = window.sessionStorage.getItem("uni-p3-thread");
   const selected = items.find((item) => item.id === previous) || items[0];
@@ -171,12 +171,12 @@ async function openWorkspace(username) {
 
 ui["auth-toggle"].addEventListener("click", () => {
   registering = !registering;
-  ui["auth-title"].textContent = registering ? "Crear una cuenta" : "Iniciar sesi�n";
+  ui["auth-title"].textContent = registering ? "Crear una cuenta" : "Iniciar sesión";
   ui["auth-description"].textContent = registering
-    ? "Elige un usuario y una contrase�a de al menos 12 caracteres."
+    ? "Elige un usuario y una contraseña de al menos 12 caracteres."
     : "Accede a tus conversaciones privadas.";
   ui["auth-submit"].textContent = registering ? "Registrarme" : "Entrar";
-  ui["auth-toggle"].textContent = registering ? "Volver al inicio de sesi�n" : "Crear una cuenta";
+  ui["auth-toggle"].textContent = registering ? "Volver al inicio de sesión" : "Crear una cuenta";
   ui.password.autocomplete = registering ? "new-password" : "current-password";
   ui["auth-status"].textContent = "";
 });
@@ -245,7 +245,7 @@ ui["question-form"].addEventListener("submit", async (event) => {
   const question = ui.question.value.trim();
   if (busy || !question) return;
   setBusy(true);
-  status("Consultando.");
+  status("Consultando…");
   try {
     const id = activeId || await createChat();
     if (!retry || retry.id !== id || retry.content !== question) {

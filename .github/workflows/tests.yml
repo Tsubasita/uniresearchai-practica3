@@ -1,4 +1,4 @@
-name: Pruebas de la pr�ctica
+name: Pruebas de la práctica
 on:
   push:
   pull_request:

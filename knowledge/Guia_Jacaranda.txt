@@ -1,11 +1,11 @@
-GU�A DEL LABORATORIO JACARAND�
-Material original de demostraci�n para la pr�ctica de UniResearchAI. Las reglas y el nombre de laboratorio son ficticios.
+GUÍA DEL LABORATORIO JACARANDÁ
+Material original de demostración para la práctica de UniResearchAI. Las reglas y el nombre de laboratorio son ficticios.
 
 Horario y reservas
-El laboratorio Jacarand� abre los martes de 14:00 a 16:00. Los viernes de 10:00 a 11:00 hay una revisi�n opcional de bit�coras, separada de la pr�ctica de laboratorio. Para reservar una mesa, el estudiante solicita un turno al docente con dos d�as de anticipaci�n. La solicitud incluye el objetivo de la prueba y los recursos requeridos.
+El laboratorio Jacarandá abre los martes de 14:00 a 16:00. Los viernes de 10:00 a 11:00 hay una revisión opcional de bitácoras, separada de la práctica de laboratorio. Para reservar una mesa, el estudiante solicita un turno al docente con dos días de anticipación. La solicitud incluye el objetivo de la prueba y los recursos requeridos.
 
-Informe de la sesi�n
-El informe de cada sesi�n contiene la pregunta inicial, las fuentes consultadas y una conclusi�n verificable. Se registra tambi�n la fecha de la prueba y el resultado que motiv� la conclusi�n. Una conclusi�n verificable identifica qu� dato, ejemplo o pasaje permite revisarla. Si la pr�ctica no produjo la evidencia esperada, se registra el resultado observado y la limitaci�n.
+Informe de la sesión
+El informe de cada sesión contiene la pregunta inicial, las fuentes consultadas y una conclusión verificable. Se registra también la fecha de la prueba y el resultado que motivó la conclusión. Una conclusión verificable identifica qué dato, ejemplo o pasaje permite revisarla. Si la práctica no produjo la evidencia esperada, se registra el resultado observado y la limitación.
 
-Cierre de la sesi�n
-El responsable devuelve los materiales, retira copias locales de los datos de ensayo y revisa que los resultados compartidos contengan �nicamente datos ficticios o p�blicos.
+Cierre de la sesión
+El responsable devuelve los materiales, retira copias locales de los datos de ensayo y revisa que los resultados compartidos contengan únicamente datos ficticios o públicos.

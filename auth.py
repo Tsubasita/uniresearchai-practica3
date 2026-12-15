@@ -39,9 +39,9 @@ def login_throttle(db, bucket, limit):
 def authenticate(username, password, register, peer):
     username = username.strip().lower()
     if not USERNAME.fullmatch(username):
-        raise HTTPException(422, "Usa de 3 a 32 caracteres: letras, n�meros, punto, guion o guion bajo.")
+        raise HTTPException(422, "Usa de 3 a 32 caracteres: letras, números, punto, guion o guion bajo.")
     if not 12 <= len(password) <= 128:
-        raise HTTPException(422, "La contrase�a debe tener entre 12 y 128 caracteres.")
+        raise HTTPException(422, "La contraseña debe tener entre 12 y 128 caracteres.")
 
     with session() as db:
         login_throttle(db, f"ip:{peer}", 45)
@@ -61,7 +61,7 @@ def authenticate(username, password, register, peer):
             supplied = password_hash(password, row["salt"] if row else bytes(16))
             expected = row["password_hash"] if row else bytes(64)
             if not hmac.compare_digest(supplied, expected) or row is None:
-                raise HTTPException(401, "Revisa el usuario y la contrase�a.")
+                raise HTTPException(401, "Revisa el usuario y la contraseña.")
 
         token = secrets.token_urlsafe(32)
         db.execute("INSERT INTO login_sessions (token_hash,user_id) VALUES (%s,%s)",
@@ -79,7 +79,7 @@ def identity(token):
             """, (token_hash(token),)).fetchone()
             if row:
                 return row
-    raise HTTPException(401, "Inicia sesi�n para continuar.")
+    raise HTTPException(401, "Inicia sesión para continuar.")
 
 
 def sign_out(token):

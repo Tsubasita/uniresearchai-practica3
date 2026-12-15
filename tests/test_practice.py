@@ -33,14 +33,14 @@ class ModelFixture(BaseChatModel):
                 reference = data[0]["id"]
                 answer = AIMessage(content=f"Abre los martes de 14:00 a 16:00. [{reference}]")
             else:
-                answer = AIMessage(content=f"Manta registra {data['temperatura_c']} �C seg�n Open-Meteo.")
+                answer = AIMessage(content=f"Manta registra {data['temperatura_c']} °C según Open-Meteo.")
         elif "provocar fallo" in latest.content:
             raise ValueError("fixture: provider unavailable")
         elif "temperatura" in latest.content:
             answer = AIMessage(content="", tool_calls=[
                 {"name": "clima", "args": {"ciudad": "Manta"}, "id": str(uuid4())}
             ])
-        elif "Jacarand�" in latest.content:
+        elif "Jacarandá" in latest.content:
             answer = AIMessage(content="", tool_calls=[
                 {"name": "buscar_biblioteca", "args": {"consulta": latest.content}, "id": str(uuid4())}
             ])
@@ -61,10 +61,10 @@ class PracticeTests(unittest.TestCase):
             self.assertGreaterEqual(row["n"], 7)
             self.assertEqual(row["dimensions"], 96)
             self.assertEqual(ingest(ROOT / "knowledge" / "Guia_Jacaranda.txt"), 0)
-            result = buscar_biblioteca.invoke({"consulta": "horario apertura laboratorio Jacarand� martes"})
+            result = buscar_biblioteca.invoke({"consulta": "horario apertura laboratorio Jacarandá martes"})
             self.assertIn("Guia_Jacaranda.txt", result)
             self.assertIn("14:00 a 16:00", result)
-            self.assertEqual(embedding("Jacarand�"), embedding("jacaranda"))
+            self.assertEqual(embedding("Jacarandá"), embedding("jacaranda"))
 
     def test_02_http_sessions_and_isolation(self):
         app = create_app(ModelFixture)
@@ -86,7 +86,7 @@ class PracticeTests(unittest.TestCase):
                                     json={"content": "inaccesible", "request_id": str(uuid4())}).status_code, 404)
             self.assertEqual(a.post("/api/chats", json={}, headers={"Origin": "https://example.org"}).status_code, 403)
             url = f"/api/chats/{chat_a}/messages"
-            request = {"content": "�Cu�ndo abre el laboratorio Jacarand�?", "request_id": str(uuid4())}
+            request = {"content": "¿Cuándo abre el laboratorio Jacarandá?", "request_id": str(uuid4())}
             response = a.post(url, json=request)
             self.assertEqual(response.status_code, 200, response.text)
             first = response.json()["messages"][-1]
@@ -99,13 +99,13 @@ class PracticeTests(unittest.TestCase):
             self.assertEqual(len(a.get("/api/chats/" + chat_a).json()["messages"]), 2)
             self.assertEqual(a.post("/api/logout", json={}).status_code, 204)
             self.assertEqual(a.get("/api/chats").status_code, 401)
-        # Nuevo proceso l�gico de la aplicaci�n y nuevo inicio de sesi�n.
+        # Nuevo proceso lógico de la aplicación y nuevo inicio de sesión.
         with TestClient(create_app(ModelFixture), headers=origin) as reopened:
             self.assertEqual(reopened.post("/api/login", json=user_a).status_code, 200)
             self.assertEqual(reopened.get("/api/chats/" + chat_a).json()["messages"][-1], first)
-            followup = reopened.post(url, json={"content": "�Qu� pregunt� primero?",
+            followup = reopened.post(url, json={"content": "¿Qué pregunté primero?",
                                               "request_id": str(uuid4())}).json()["messages"][-1]
-            self.assertIn("laboratorio Jacarand�", followup["text"])
+            self.assertIn("laboratorio Jacarandá", followup["text"])
             response = httpx.Response(200, request=httpx.Request("GET", "https://api.open-meteo.com"),
                                       json={"current": {"time": "2026-12-14T20:00", "temperature_2m": 25.4}})
             with patch("agent.httpx.get", return_value=response) as external:
@@ -115,7 +115,7 @@ class PracticeTests(unittest.TestCase):
                 self.assertEqual(external.call_args.args[0], "https://api.open-meteo.com/v1/forecast")
                 self.assertEqual(external.call_args.kwargs["params"]["latitude"], -0.95)
                 external.reset_mock()
-                self.assertIn("Ciudad no admitida", clima.invoke({"ciudad": "ubicaci�n privada"}))
+                self.assertIn("Ciudad no admitida", clima.invoke({"ciudad": "ubicación privada"}))
                 external.assert_not_called()
 
 

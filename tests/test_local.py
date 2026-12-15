@@ -19,7 +19,7 @@ class LocalTests(unittest.TestCase):
         fragments = [chunk for file in files for chunk in split_document(file)]
         self.assertGreaterEqual(len(fragments), 7)
         self.assertTrue(all(len(chunk[2]) <= CHUNK_SIZE for chunk in fragments))
-        vector = embedding("laboratorio Jacarand�")
+        vector = embedding("laboratorio Jacarandá")
         self.assertEqual(len(vector), 96)
         self.assertAlmostEqual(sum(x * x for x in vector), 1)
         self.assertEqual(vector, embedding("laboratorio Jacaranda"))
@@ -29,16 +29,16 @@ class LocalTests(unittest.TestCase):
         with patch("rag_service.session") as session:
             session.return_value.__enter__.return_value.execute.return_value.fetchall.return_value = [
                 {"source": "Guia_Jacaranda.txt", "page": 1, "part": 1,
-                 "body": "El laboratorio Jacarand� abre los martes de 14:00 a 16:00.", "distance": 0.7},
+                 "body": "El laboratorio Jacarandá abre los martes de 14:00 a 16:00.", "distance": 0.7},
             ]
             graph = create_agent(model=ModelFixture(), tools=[buscar_biblioteca, clima],
                                  system_prompt=PROMPT, checkpointer=InMemorySaver())
             cfg = {"configurable": {"thread_id": "local-1"}}
-            first = graph.invoke({"messages": [{"role": "user", "content": "�Cu�ndo abre Jacarand�?"}]}, cfg)
+            first = graph.invoke({"messages": [{"role": "user", "content": "¿Cuándo abre Jacarandá?"}]}, cfg)
             self.assertIn("[1]", transcript(first["messages"])[-1]["text"])
             self.assertEqual(transcript(first["messages"])[-1]["evidence"], "Fuentes citadas")
-            second = graph.invoke({"messages": [{"role": "user", "content": "�Qu� pregunt� primero?"}]}, cfg)
-            self.assertIn("�Cu�ndo abre Jacarand�?", transcript(second["messages"])[-1]["text"])
+            second = graph.invoke({"messages": [{"role": "user", "content": "¿Qué pregunté primero?"}]}, cfg)
+            self.assertIn("¿Cuándo abre Jacarandá?", transcript(second["messages"])[-1]["text"])
             weather_result = httpx.Response(
                 200, json={"current": {"time": "2026-12-14T20:00", "temperature_2m": 25.4}},
                 request=httpx.Request("GET", "https://api.open-meteo.com"))
@@ -49,7 +49,7 @@ class LocalTests(unittest.TestCase):
                 self.assertEqual(transcript(weather["messages"])[-1]["weather"]["temperatura_c"], 25.4)
                 self.assertEqual(fetch.call_args.kwargs["params"]["longitude"], -80.73)
                 fetch.reset_mock()
-                self.assertIn("Ciudad no admitida", clima.invoke({"ciudad": "ciudad fuera del cat�logo"}))
+                self.assertIn("Ciudad no admitida", clima.invoke({"ciudad": "ciudad fuera del catálogo"}))
                 fetch.assert_not_called()
 
     def test_a_session_is_required_and_origin_is_checked(self):
