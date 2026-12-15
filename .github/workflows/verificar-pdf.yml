@@ -19,10 +19,12 @@ jobs:
           from uuid import uuid4
           base = "https://uniresearchai-practica3.onrender.com"
           pdf = base64.b64decode("JVBERi0xLjQKMSAwIG9iago8PCAvVHlwZSAvQ2F0YWxvZyAvUGFnZXMgMiAwIFIgPj4KZW5kb2JqCjIgMCBvYmoKPDwgL1R5cGUgL1BhZ2VzIC9LaWRzIFszIDAgUl0gL0NvdW50IDEgPj4KZW5kb2JqCjMgMCBvYmoKPDwgL1R5cGUgL1BhZ2UgL1BhcmVudCAyIDAgUiAvTWVkaWFCb3ggWzAgMCA2MTIgNzkyXSAvUmVzb3VyY2VzIDw8IC9Gb250IDw8IC9GMSA0IDAgUiA+PiA+PiAvQ29udGVudHMgNSAwIFIgPj4KZW5kb2JqCjQgMCBvYmoKPDwgL1R5cGUgL0ZvbnQgL1N1YnR5cGUgL1R5cGUxIC9CYXNlRm9udCAvSGVsdmV0aWNhID4+CmVuZG9iago1IDAgb2JqCjw8IC9MZW5ndGggMTEyID4+CnN0cmVhbQpCVCAvRjEgMTIgVGYgNDAgNzQwIFRkIChMYSBFc3RhY2lvbiBCb3JlYWwgYWJyZSBsb3MganVldmVzIGEgbGFzIDA5OjQ1LiBTdSBjb2RpZ28gZGUgcmVzZXJ2YSBlcyBOVUJFLTczMS4pIFRqIEVUCmVuZHN0cmVhbQplbmRvYmoKeHJlZgowIDYKMDAwMDAwMDAwMCA2NTUzNSBmIAowMDAwMDAwMDA5IDAwMDAwIG4gCjAwMDAwMDAwNTggMDAwMDAgbiAKMDAwMDAwMDExNSAwMDAwMCBuIAowMDAwMDAwMjQxIDAwMDAwIG4gCjAwMDAwMDAzMTEgMDAwMDAgbiAKdHJhaWxlcgo8PCAvU2l6ZSA2IC9Sb290IDEgMCBSID4+CnN0YXJ0eHJlZgo0NzQKJSVFT0YK")
-          def call(client, path, data=None, pdf_file=False):
+          def call(client, path, data=None, pdf_file=False, txt_file=False):
               headers = {"Origin": base}
               if pdf_file:
                   headers.update({"Content-Type": "application/pdf", "X-Document-Name": "Prueba_Estacion_Boreal.pdf"})
+              elif txt_file:
+                  headers.update({"Content-Type": "application/octet-stream", "X-Document-Name": "Control.txt"})
               elif data is not None:
                   headers["Content-Type"] = "application/json"
                   data = json.dumps(data).encode()
@@ -48,6 +50,16 @@ jobs:
           assert code == 200, (code, result)
           answer = result["messages"][-1]
           assert "NUBE-731" in answer["text"].replace(chr(0x2011), "-") and answer["evidence"] == "Fuentes citadas" and any("Prueba_Estacion_Boreal.pdf" in s["label"] and "p. 1" in s["label"] for s in answer["sources"]), answer
+          code, other_chat = call(alice, "/api/chats", {})
+          assert code == 201
+          other_path = "/api/chats/" + other_chat["id"]
+          result = call(alice, other_path + "/documents", b"El codigo de control de la Estacion Boreal es SOL-619.", txt_file=True)
+          assert result[0] == 201, result
+          code, result = call(alice, other_path + "/messages", {"content":"Segun el archivo adjunto, cual es el codigo de control de la Estacion Boreal? Cita el documento.", "request_id":str(uuid4())})
+          assert code == 200, result
+          msg = result["messages"][-1]
+          assert "SOL-619" in msg["text"].replace(chr(0x2011), "-") and any("Control.txt" in source["label"] for source in msg["sources"]), msg
+          print("TXT adjuntado, respuesta SOL-619 con fuente.")
           bob = account()
           assert call(bob, path)[0] == 404
           assert call(bob, path + "/documents", pdf, True)[0] == 404
