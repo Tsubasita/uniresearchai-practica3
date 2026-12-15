@@ -1,4 +1,5 @@
 import json
+from collections import Counter
 import logging
 import os
 import time
@@ -62,8 +63,15 @@ def transcript(messages):
             answer = response_text(message).strip()
             if answer:
                 sources = []
+                aliases = {
+                    key: f"{p['source']}#p{p['page']}-f{p['part']}" for key, p in retrieved.items()
+                }
+                counts = Counter(aliases.values())
                 for key, passage in retrieved.items():
-                    markers = (f"[{key}]", f"【{key}】")
+                    alias = aliases[key]
+                    ids = (key, alias) if alias != key and counts[alias] == 1 else (key,)
+                    markers = tuple(marker for identifier in ids
+                                    for marker in (f"[{identifier}]", f"【{identifier}】"))
                     if any(marker in answer for marker in markers):
                         label = f"{passage['source']}, p. {passage['page']}, fragmento {passage['part']}"
                         for marker in markers:
