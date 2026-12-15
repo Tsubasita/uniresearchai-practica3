@@ -1,0 +1,31 @@
+name: Demostración de producción
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/demo-produccion.yml"
+      - "tests/demo_produccion.py"
+
+permissions:
+  contents: read
+
+jobs:
+  grabar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install playwright
+      - run: python -m playwright install chromium
+      - run: command -v ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+      - run: python -m tests.demo_produccion
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: demostracion-produccion
+          path: demostracion/
+          if-no-files-found: ignore
+          retention-days: 30
