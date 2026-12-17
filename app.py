@@ -11,6 +11,7 @@ from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from langchain_core.messages import HumanMessage
+from openai import RateLimitError
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
@@ -282,6 +283,13 @@ def create_app(model_factory=make_model):
                 return {"title": new_title, "messages": transcript(result["messages"])}
         except HTTPException:
             raise
+        except RateLimitError as error:
+            logger.warning("Cerebras devolvió HTTP 429 al generar un turno.")
+            raise HTTPException(
+                429,
+                "Cerebras limitó las solicitudes de la IA. Tu mensaje sigue en el cuadro. "
+                "Espera unos minutos antes de enviarlo otra vez.",
+            ) from error
         except Exception as error:
             logger.warning("Falló la generación: %s", type(error).__name__)
             raise HTTPException(502, "El asistente no pudo responder. Puedes reintentar el mensaje.") from error
