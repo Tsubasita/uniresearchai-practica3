@@ -4,7 +4,7 @@ const element = (id) => document.getElementById(id);
 const ui = Object.fromEntries([
   "access", "workspace", "auth-title", "auth-description", "auth-form", "auth-submit",
   "auth-toggle", "auth-status", "username", "password", "profile-name", "new-chat",
-  "history", "logout", "chat-title", "messages", "empty", "transcript",
+  "history", "logout", "chat-title", "delete-chat", "messages", "empty", "transcript",
   "question-form", "question", "send", "chat-status", "pdf-file", "pdf-list",
 ].map((id) => [id, element(id)]));
 let registering = false;
@@ -14,7 +14,7 @@ let retry = null;
 let items = [];
 let view = 0;
 
-async function request(path, data, file) {
+async function request(path, data, file, method) {
   const options = file ? {
     method: "POST",
     headers: {"Content-Type": "application/octet-stream", "X-Document-Name": encodeURIComponent(file.name)},
@@ -24,6 +24,7 @@ async function request(path, data, file) {
     headers: {"Content-Type": "application/json"},
     body: JSON.stringify(data),
   };
+  if (method) options.method = method;
   const response = await fetch(path, options);
   if (response.status === 204) return null;
   let body;
@@ -49,6 +50,7 @@ function setBusy(value) {
   ui["pdf-file"].disabled = value;
   busy = value;
   ui.send.disabled = value;
+  ui["delete-chat"].disabled = value;
   ui["new-chat"].disabled = value;
   ui.logout.disabled = value;
   ui.history.querySelectorAll("button").forEach((button) => { button.disabled = value; });
@@ -84,6 +86,7 @@ function renderHistory() {
 }
 
 function render(data) {
+  ui["delete-chat"].hidden = !activeId;
   if (data.documents) ui["pdf-list"].textContent = data.documents.join(" · ");
   ui["chat-title"].textContent = data.title;
   ui.empty.hidden = data.messages.length > 0;
@@ -300,6 +303,30 @@ ui["pdf-file"].addEventListener("change", async () => {
     await request("/api/chats/" + id + "/documents", undefined, file);
     render(await request("/api/chats/" + id));
     status("Archivo listo. Escribe una pregunta sobre el documento.");
+  } catch (error) {
+    failure(error);
+  } finally {
+    setBusy(false);
+  }
+});
+
+ui["delete-chat"].addEventListener("click", async () => {
+  if (busy || !activeId) return;
+  const id = activeId;
+  if (!window.confirm("¿Borrar esta conversación, sus mensajes y sus adjuntos? Esta acción es permanente.")) return;
+  setBusy(true);
+  status();
+  try {
+    await request("/api/chats/" + id, undefined, undefined, "DELETE");
+    items = items.filter((item) => item.id !== id);
+    activeId = null;
+    retry = null;
+    window.sessionStorage.removeItem("uni-p3-thread");
+    ui.question.value = "";
+    ui["pdf-list"].textContent = "";
+    renderHistory();
+    render({title: "Chat académico", messages: []});
+    status("Conversación borrada.");
   } catch (error) {
     failure(error);
   } finally {

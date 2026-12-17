@@ -11,6 +11,7 @@ from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from langchain_core.messages import HumanMessage
+from langgraph.checkpoint.postgres import PostgresSaver
 from openai import RateLimitError
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
@@ -126,9 +127,9 @@ def create_app(model_factory=make_model):
             f"https://{os.environ['RENDER_EXTERNAL_HOSTNAME']}" if os.getenv("RENDER_EXTERNAL_HOSTNAME")
             else f"{request.url.scheme}://{request.headers.get('host', '')}"
         )
+        if request.method in {"POST", "DELETE"} and origin != host:
+            return JSONResponse({"detail": "Origen de solicitud inválido."}, status_code=403)
         if request.method == "POST":
-            if origin != host:
-                return JSONResponse({"detail": "Origen de solicitud inválido."}, status_code=403)
             expected = ({"application/pdf", "application/octet-stream"} if request.url.path.endswith("/documents")
                         else {"application/json"})
             if request.headers.get("content-type", "").split(";")[0] not in expected:
@@ -213,6 +214,15 @@ def create_app(model_factory=make_model):
             raise HTTPException(404, "Conversación no encontrada.")
         config = {"configurable": {"thread_id": str(chat_id)}, "recursion_limit": 10}
         return row["title"], config
+
+    @application.delete("/api/chats/{chat_id}", status_code=204)
+    def delete_chat(request: Request, chat_id: UUID):
+        owner = current_user(request)["id"]
+        with session() as db, db.transaction():
+            lock_chat(db, owner, chat_id)
+            PostgresSaver(db).delete_thread(str(chat_id))
+            db.execute("DELETE FROM chats WHERE id=%s AND owner=%s", (chat_id, owner))
+        return Response(status_code=204)
 
     @application.get("/api/chats/{chat_id}")
     def read_chat(request: Request, chat_id: UUID):
