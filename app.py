@@ -51,11 +51,13 @@ def source_card(passage):
 def transcript(messages):
     turns = []
     retrieved = {}
+    chart = None
     weather = None
     web_used = False
     for message in messages:
         if message.type == "human":
             retrieved.clear()
+            chart = None
             weather = None
             web_used = False
             turns.append({"role": "user", "text": response_text(message)})
@@ -65,11 +67,13 @@ def transcript(messages):
                 if message.name == "buscar_biblioteca":
                     for passage in data:
                         retrieved[passage["id"]] = passage
-                elif message.name == "buscar_web":
+                elif message.name in {"buscar_web", "buscar_publicaciones"}:
                     web_used = True
                     if isinstance(data, list):
                         for passage in data:
                             retrieved[passage["id"]] = passage
+                elif message.name == "resumir_datos":
+                    chart = data.get("grafico", chart)
                 elif message.name == "clima" and "fuente" in data:
                     weather = data
             except (TypeError, KeyError, ValueError, AttributeError):
@@ -98,7 +102,7 @@ def transcript(messages):
                 if not sources and retrieved:
                     sources = [source_card(p) for p in retrieved.values()]
                 turns.append({"role": "assistant", "text": answer, "sources": sources,
-                              "evidence": evidence, "weather": weather})
+                              "evidence": evidence, "weather": weather, "chart": chart})
     return turns
 
 

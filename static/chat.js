@@ -103,7 +103,7 @@ function render(data) {
       const references = document.createElement("ol");
       message.sources.forEach((source) => {
         const item = document.createElement("li");
-        if (source.url && /^https:\/\/(?:es|en)\.wikipedia\.org\/wiki\//.test(source.url)) {
+        if (source.url && /^https:\/\/(?:(?:es|en)\.wikipedia\.org\/wiki\/|doi\.org\/10\.)/.test(source.url)) {
           const link = document.createElement("a");
           link.href = source.url;
           link.target = "_blank";
@@ -120,6 +120,45 @@ function render(data) {
       });
       details.append(references);
       article.append(details);
+    }
+    if (message.chart?.length) {
+      const chart = document.createElement("figure");
+      const caption = document.createElement("figcaption");
+      caption.textContent = "Gráfico de los valores analizados";
+      chart.append(caption);
+      const values = message.chart.map(({valor}) => valor);
+      const min = Math.min(0, ...values);
+      const max = Math.max(0, ...values) || (min === 0 ? 1 : 0);
+      message.chart.forEach(({etiqueta, valor}) => {
+        const label = document.createElement("label");
+        label.textContent = `${etiqueta}: ${valor} `;
+        const meter = document.createElement("meter");
+        meter.min = min;
+        meter.max = max;
+        meter.value = valor;
+        label.append(meter);
+        const row = document.createElement("div");
+        row.append(label);
+        chart.append(row);
+      });
+      article.append(chart);
+    }
+    if (message.role === "assistant") {
+      const save = document.createElement("button");
+      save.type = "button";
+      save.className = "link";
+      save.textContent = "Descargar respuesta";
+      save.addEventListener("click", () => {
+        const sources = (message.sources || []).map(({label, url}) => url ? label + " · " + url : label);
+        const text = [message.text, ...sources].join("\n\n");
+        const url = URL.createObjectURL(new Blob([text], {type: "text/plain;charset=utf-8"}));
+        const download = document.createElement("a");
+        download.href = url;
+        download.download = "uniresearchai-respuesta.txt";
+        download.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      });
+      article.append(save);
     }
     if (message.weather) {
       const weather = document.createElement("div");

@@ -190,14 +190,14 @@ def seed():
 
 
 @tool
-def buscar_biblioteca(consulta: str, config: RunnableConfig) -> str:
-    """Busca en los documentos del aula y devuelve pasajes citables con su archivo, página y fragmento."""
+def buscar_biblioteca(consulta: str, config: RunnableConfig, archivo: str | None = None) -> str:
+    """Busca en los documentos del aula y devuelve pasajes citables con su archivo, página y fragmento. Usa archivo con el nombre exacto de un adjunto para buscar solo allí."""
     vector = embedding(consulta[:900])
     if vector is None:
         return "[]"
     with session() as db:
         thread = config.get("configurable", {}).get("thread_id")
-        rows = db.execute("""
+        rows = [] if archivo else db.execute("""
             SELECT source, page, part, body, embedding <-> cube(%s::double precision[]) AS distance
             FROM passages ORDER BY distance LIMIT 4
         """, (vector,)).fetchall()
@@ -209,13 +209,14 @@ def buscar_biblioteca(consulta: str, config: RunnableConfig) -> str:
             private = db.execute("""
                 SELECT source, page, part, body, document_id,
                     embedding <-> cube(%s::double precision[]) AS distance
-                FROM chat_pdf WHERE chat_id=%s ORDER BY distance LIMIT 4
-            """, (vector, thread)).fetchall()
+                FROM chat_pdf WHERE chat_id=%s AND (%s::text IS NULL OR lower(source)=lower(%s))
+                ORDER BY distance LIMIT 4
+            """, (vector, thread, archivo, archivo)).fetchall()
             rows = [*private, *rows]
     passages = [
         {key: row[key] for key in ("source", "page", "part", "body")}
         | ({"document_id": str(row["document_id"])} if "document_id" in row else {})
-        for row in rows if row["distance"] <= 1.28
+        for row in rows if archivo or row["distance"] <= 1.28
     ]
     for passage in passages:
         key = passage.get("document_id", passage["source"])
