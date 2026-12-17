@@ -103,7 +103,16 @@ function render(data) {
       const references = document.createElement("ol");
       message.sources.forEach((source) => {
         const item = document.createElement("li");
-        item.textContent = source.label;
+        if (source.url && /^https:\/\/(?:es|en)\.wikipedia\.org\/wiki\//.test(source.url)) {
+          const link = document.createElement("a");
+          link.href = source.url;
+          link.target = "_blank";
+          link.rel = "noopener noreferrer";
+          link.textContent = source.label;
+          item.append(link);
+        } else {
+          item.textContent = source.label;
+        }
         const quote = document.createElement("blockquote");
         quote.textContent = source.excerpt;
         item.append(quote);
@@ -271,6 +280,14 @@ ui["new-chat"].addEventListener("click", async () => {
     failure(error);
   } finally {
     setBusy(false);
+  }
+});
+
+ui.question.addEventListener("keydown", (event) => {
+  if (event.key !== "Enter" || event.shiftKey || event.isComposing) return;
+  event.preventDefault();
+  if (!event.repeat && !busy && ui.question.value.trim()) {
+    ui["question-form"].requestSubmit();
   }
 });
 

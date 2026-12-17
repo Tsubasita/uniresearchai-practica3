@@ -41,14 +41,23 @@ def response_text(message):
                      if isinstance(block, dict) and block.get("type") == "text")
 
 
+def source_card(passage):
+    if "url" in passage:
+        return {"label": passage["source"], "excerpt": passage["body"], "url": passage["url"]}
+    label = f"{passage['source']}, p. {passage['page']}, fragmento {passage['part']}"
+    return {"label": label, "excerpt": passage["body"]}
+
+
 def transcript(messages):
     turns = []
     retrieved = {}
     weather = None
+    web_used = False
     for message in messages:
         if message.type == "human":
             retrieved.clear()
             weather = None
+            web_used = False
             turns.append({"role": "user", "text": response_text(message)})
         elif message.type == "tool":
             try:
@@ -56,6 +65,11 @@ def transcript(messages):
                 if message.name == "buscar_biblioteca":
                     for passage in data:
                         retrieved[passage["id"]] = passage
+                elif message.name == "buscar_web":
+                    web_used = True
+                    if isinstance(data, list):
+                        for passage in data:
+                            retrieved[passage["id"]] = passage
                 elif message.name == "clima" and "fuente" in data:
                     weather = data
             except (TypeError, KeyError, ValueError, AttributeError):
@@ -65,7 +79,8 @@ def transcript(messages):
             if answer:
                 sources = []
                 aliases = {
-                    key: f"{p['source']}#p{p['page']}-f{p['part']}" for key, p in retrieved.items()
+                    key: key if "url" in p else f"{p['source']}#p{p['page']}-f{p['part']}"
+                    for key, p in retrieved.items()
                 }
                 counts = Counter(aliases.values())
                 for key, passage in retrieved.items():
@@ -74,14 +89,14 @@ def transcript(messages):
                     markers = tuple(marker for identifier in ids
                                     for marker in (f"[{identifier}]", f"【{identifier}】"))
                     if any(marker in answer for marker in markers):
-                        label = f"{passage['source']}, p. {passage['page']}, fragmento {passage['part']}"
                         for marker in markers:
                             answer = answer.replace(marker, f"[{len(sources) + 1}]")
-                        sources.append({"label": label, "excerpt": passage["body"]})
+                        sources.append(source_card(passage))
                 evidence = "Fuentes citadas" if sources else "Pasajes consultados"
+                if web_used and not sources:
+                    answer = "No encontré evidencia suficiente para responder con una fuente citada."
                 if not sources and retrieved:
-                    sources = [{"label": f"{p['source']}, p. {p['page']}, fragmento {p['part']}",
-                                "excerpt": p["body"]} for p in retrieved.values()]
+                    sources = [source_card(p) for p in retrieved.values()]
                 turns.append({"role": "assistant", "text": answer, "sources": sources,
                               "evidence": evidence, "weather": weather})
     return turns
